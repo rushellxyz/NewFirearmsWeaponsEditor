@@ -21,6 +21,7 @@ const labels = {
     nonEmptySpritePath: "Loaded magazine sprite", "item.png": "Item sprite"
 };
 const fields = byId("fields");
+const removeMinigame = byId("remove-minigame");
 const canvas = byId("canvas");
 const ctx = canvas.getContext("2d");
 const imageCache = new Map();
@@ -103,6 +104,7 @@ function changed() {
     clearTimeout(timer);
     status("Unsaved changes…");
     byId("title").textContent = active.data.fullName || active.entry.id;
+    updateMinigameAction();
     updatePreviewOptions();
     timer = setTimeout(flush, 250);
 }
@@ -594,7 +596,12 @@ function textureMap(value, commit) {
 }
 
 let listId = 0;
+function updateMinigameAction() {
+    removeMinigame.hidden = active?.entry.kind !== "Guns" || !hasMinigameData(active.data);
+}
+
 function renderFields() {
+    updateMinigameAction();
     for (const url of audioUrls) URL.revokeObjectURL(url);
     audioUrls.clear();
     const visibleTabs = active && active.entry.kind !== "Rounds" ? [tabs[0], tabs[1], ammoTab, tabs[2]] : tabs;
@@ -855,6 +862,30 @@ byId("new-form").onsubmit = async event => {
     }
 };
 
+removeMinigame.onclick = async () => {
+    if (loading || importing || exporting || active?.entry.kind !== "Guns" || !hasMinigameData(active.data)) return;
+    const target = active;
+    const flashlight = target.data.hasFlashlight ? " This also turns off the flashlight." : "";
+    if (!confirm(`Remove minigame data from ${target.data.fullName || target.entry.id}?${flashlight} Asset files will not be deleted.`)) return;
+    const main = document.querySelector("main");
+    loading = main.inert = removeMinigame.disabled = true;
+    try {
+        if (!await flush()) return;
+        status("Removing minigame data…");
+        const { data, revision } = await workspace.saveItem(target.entry, {
+            data: structuredClone(target.data), revision: target.revision, removeMinigame: true
+        });
+        target.data = target.entry.data = data;
+        target.revision = revision;
+        renderFields();
+        status(saved("Minigame data removed", "Minigame data removed · export ZIP to apply"));
+    } catch (error) {
+        status("Could not remove minigame data: " + error.message, true);
+    } finally {
+        loading = main.inert = removeMinigame.disabled = false;
+    }
+};
+
 const deleteDialog = byId("delete-dialog");
 const confirmDelete = byId("confirm-delete");
 const cancelDelete = byId("cancel-delete");
@@ -907,7 +938,8 @@ function resetSelection() {
 }
 
 window.addEventListener("beforeunload", event => {
-    if (active?.dirty || pending || importing || exporting || confirmDelete.disabled || (workspace && !workspace.onDisk && workspace.modified)) {
+    if (active?.dirty || pending || importing || exporting || removeMinigame.disabled || confirmDelete.disabled ||
+        (workspace && !workspace.onDisk && workspace.modified)) {
         event.preventDefault();
         event.returnValue = "";
     }

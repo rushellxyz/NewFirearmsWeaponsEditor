@@ -142,6 +142,11 @@ function assetPaths(entry, name, audio) {
     return suffix ? (audioFormats.includes(suffix) ? [base] : []) : audioFormats.map(ext => base + ext);
 }
 
+function hasMinigameData(data) {
+    return Object.hasOwn(data, "minigame") || Boolean(data.hasFlashlight) ||
+        (Array.isArray(data.ammoTypes) && data.ammoTypes.some(ammo => ammo && Object.hasOwn(ammo, "minigameCasingSprite")));
+}
+
 function syncAmmoVisuals(old, data) {
     if (!Object.hasOwn(old, "minigame")) { delete data.minigame; return; }
     const game = data.minigame = old.minigame;
@@ -254,11 +259,20 @@ class Workspace {
         return { exists, canMove: !exists && Boolean(await this.movePlan(entry, old, name, audio)) };
     }
 
-    saveItem(entry, { data, revision, assetMove }) {
+    saveItem(entry, { data, revision, assetMove, removeMinigame = false }) {
         return this.mutate(async () => {
             const path = configPath(entry.kind, entry.id);
             const original = await this.checkRevision(path, revision);
-            syncAmmoVisuals(decodeConfig(await original.text()), data);
+            if (removeMinigame) {
+                if (entry.kind !== "Guns") throw new Error("Only weapons have minigame data.");
+                delete data.minigame;
+                delete data.hasFlashlight;
+                if (Array.isArray(data.ammoTypes)) {
+                    for (const ammo of data.ammoTypes) {
+                        if (ammo && typeof ammo === "object") delete ammo.minigameCasingSprite;
+                    }
+                }
+            } else syncAmmoVisuals(decodeConfig(await original.text()), data);
             const contents = JSON.stringify(data, null, 4) + "\n";
             await this.backup(path, original);
             const plan = assetMove && await this.movePlan(entry, assetMove.old, assetMove.name, assetMove.audio);
@@ -276,7 +290,7 @@ class Workspace {
                     throw error;
                 }
             }
-            return { revision: await digest(contents) };
+            return { data, revision: await digest(contents) };
         });
     }
 
