@@ -4,7 +4,7 @@ const byId = id => document.getElementById(id);
 const kinds = { Guns: "Weapons", Mags: "Magazines", Rounds: "Ammunition" };
 const tabs = ["General", "Settings", "Assets"];
 const ammoTab = "Ammunition";
-const basic = new Set(["fullName", "description", "category", "slotRotation", "weight", "value", "recognition", "milkyCanSell", "itemSpriteXOffset", "itemSpriteYOffset", "ppu"]);
+const basic = new Set(["fullName", "description", "category", "slotRotation", "weight", "value", "recognition", "spawnFrequency", "milkyCanSell", "itemSpriteXOffset", "itemSpriteYOffset", "ppu"]);
 const spriteLists = new Set(["fireModesSpritePath", "bulletsSpritesPath"]);
 const feed = ["Magazine", "Tube", "Barrel", "Revolver", "Battery"];
 const magKinds = ["Regular", "Pseudo", "Battery"];
@@ -12,7 +12,7 @@ const audioExtensions = ".wav,.ogg,.mp3,.aiff,.aif,.mod,.it,.s3m,.xm";
 const labels = {
     fullName: "Name", description: "Description", category: "Category",
     slotRotation: "Slot rotation", weight: "Weight", value: "Value", recognition: "Recognition",
-    milkyCanSell: "Sold by Milky", itemSpriteXOffset: "Hand offset X",
+    spawnFrequency: "Spawn frequency", milkyCanSell: "Sold by Milky", itemSpriteXOffset: "Hand offset X",
     itemSpriteYOffset: "Hand offset Y", ppu: "Pixels per unit",
     ammoTypes: "Compatible rounds", magazineType: "Compatible magazine types",
     magazineTexturesPath: "Magazine layers", capacity: "Capacity",
@@ -655,6 +655,7 @@ function renderFields() {
             input.onchange = () => commit(input.checked);
         } else if (spec.type === "int" || spec.type === "float") {
             control = input = el("input", { type: "number", step: spec.type === "int" ? "1" : "any",
+                min: spec.min ?? "", max: spec.max ?? "",
                 value: value ?? "", placeholder: spec.default || "0" });
             input.oninput = () => {
                 if (input.validity.valid) commit(input.value === "" ? undefined : input.valueAsNumber);
